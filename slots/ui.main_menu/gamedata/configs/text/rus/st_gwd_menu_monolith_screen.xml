@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<string_table>
+  <string id="st_gwd_menu_monolith_rus"><text>RU</text></string>
+  <string id="st_gwd_menu_monolith_eng"><text>EN</text></string>
+  <string id="st_gwd_menu_monolith_series"><text>S T A L K E R</text></string>
+  <string id="st_gwd_menu_monolith_title"><text>GLOBAL</text></string>
+  <string id="st_gwd_menu_monolith_suffix"><text>WAR</text></string>
+  <string id="st_gwd_menu_monolith_war"><text>НОВАЯ ВОЙНА</text></string>
+  <string id="st_gwd_menu_monolith_load"><text>ЗАГРУЗИТЬ</text></string>
+  <string id="st_gwd_menu_monolith_factions"><text>РЕДАКТОР ФРАКЦИЙ</text></string>
+  <string id="st_gwd_menu_monolith_medal"><text>ДОСТИЖЕНИЯ</text></string>
+  <string id="st_gwd_menu_monolith_options"><text>ОПЦИИ</text></string>
+  <string id="st_gwd_menu_monolith_exit"><text>ВЫХОД</text></string>
+</string_table>

@@ -1,0 +1,141 @@
+-- Fixed pool of CUIStatics. Each node uses the active provider's atlas for its entire life.
+local sprites = {glow={{718, 442, 96, 96}}, dot={{138, 600, 24, 24}}, stone={{818, 442, 64, 66}, {886, 442, 64, 66}, {954, 442, 64, 66}, {2, 600, 64, 66}, {70, 600, 64, 66}}, vein={{2, 2, 348, 436}}, arc={{354, 2, 200, 154}, {558, 2, 200, 154}, {762, 2, 200, 154}, {2, 442, 200, 154}, {206, 442, 200, 154}, {410, 442, 200, 154}}, diamond={{614, 442, 100, 100}}}
+local sin, cos, pi, exp = math.sin, math.cos, math.pi, math.exp
+local min, max, floor, abs = math.min, math.max, math.floor, math.abs
+local function wave(t) return 0.5 + 0.5*sin(t) end
+local function frac(t) return t-floor(t) end
+local function seed(i) return frac(sin(72.19*i+5.23)*1987) end
+
+function mount(menu, draw, skin, ox, oy)
+  local layer, r = menu.gw_background.layer, menu.gw_background.texture_rect
+  local sx, sy, x0, y0 = draw.sx, draw.sy, ox, oy
+  if not skin.fit then
+    -- Map artwork coordinates through exactly the same cover crop as the background.
+    sx, sy = 1024*1672/(1600*(r[3]-r[1])), 768*941/(900*(r[4]-r[2]))
+    x0, y0 = -1024*r[1]/(r[3]-r[1]), -768*r[2]/(r[4]-r[2])
+  end
+  local serial = 0
+  local function spawn(id, parent, root)
+    local frames = sprites[id]
+    local f = frames[1]
+    serial = serial+1
+    local node = draw:image_region("fx"..serial, skin.fx, f[1], f[2], f[3], f[4], 0, 0, 1, 1, parent or layer)
+    node:Show(false)
+    local ax, ay, bx, by = sx, sy, x0, y0
+    if parent then
+      ax, ay = draw.sx, draw.sy
+      bx, by = root and ox or 0, root and oy or 0
+    end
+    local visible, lastFrame, tint, px, py, pw, ph = false, 1
+    return function(x,y,w,h,alpha,frame,red,green,blue)
+      if not x or alpha < 0.004 then
+        if visible then node:Show(false) end
+        visible = false
+        return
+      end
+      if not visible then node:Show(true) end
+      visible = true
+      local index = frame and floor(frame)%#frames+1 or 1
+      if index ~= lastFrame then
+        local cut = frames[index]
+        addons.ui.atlas.rect(node,cut[1],cut[2],cut[1]+cut[3],cut[2]+cut[4])
+        lastFrame = index
+      end
+      local color = GetARGB(min(255,floor(alpha*255+0.5)),red or 255,green or 255,blue or 255)
+      if tint ~= color then node:SetTextureColor(color) tint = color end
+      local left, top = bx+(x-w*0.5)*ax, by+(y-h*0.5)*ay
+      if left ~= px or top ~= py then node:SetWndPos(left,top) px,py = left,top end
+      if w ~= pw or h ~= ph then node:SetWndSize(w*ax,h*ay) pw,ph = w,h end
+    end
+  end
+  local function group(id,n)
+    local pool = {}
+    for i=1,n do pool[i]=spawn(id) end
+    return pool
+  end
+  local tiles = menu.tiles
+  local anim = addons.ui.anim
+  local start = anim.now()
+  local u = {hit=-10000, at=-10000, changed=-10000}
+  local next_scene = 0
+  local field, core, reflection = spawn("glow"),spawn("glow"),spawn("glow")
+  local veins = spawn("vein")
+  local particles, stones = group("dot",42),group("stone",9)
+  local arcs = group("arc",2)
+  local function scene(t,age)
+    local strength = wave(t*1.52)
+    local impact = exp(-age*3.4)
+    field(818,247,582,686,0.036+strength*0.14+impact*0.22,nil,57,255,241)
+    core(820,249+34*sin(t),215,340,0.06+strength*0.52+impact*0.61,nil,228,255,255)
+    reflection(812,669,398,70,0.04+strength*0.22+impact*0.23,nil,71,249,241)
+    veins(806,304,348,436,0.06+0.29*strength^3+0.63*impact)
+    for i,node in ipairs(particles) do
+      local a,b=seed(i),seed(i+63)
+      local p=frac(seed(i+9)+t*(0.058+0.062*b))
+      local w=4+7*b
+      node(804+(a-0.5)*(822-481*p)+16*sin(i+t),564-540*p,w,w*1.27,
+        sin(pi*p)*(0.35+0.61*wave(t*2+i)),nil,149,255,247)
+    end
+    for i,node in ipairs(stones) do
+      local side=i%2==0 and 1 or -1
+      local x=804+side*(192+135*seed(i+4))+11*sin(t*0.53+i)
+      local y=182+313*seed(i+62)+16*cos(t*(0.57+i*0.047)+i)+13*impact
+      local size=10+27*seed(i+24)
+      node(x,y,size,size,0.94,i)
+    end
+    local dt=(t+6.6)%10.7
+    for i,node in ipairs(arcs) do
+      local a=dt-(i-1)*0.12
+      if a>=0 and a<0.19 then
+        node(i==1 and 632 or 972,i==1 and 352 or 223,196,128,0.86*sin(pi*a/0.19),a*27+2*i)
+      else node() end
+    end
+  end
+  local rail,halo = spawn("glow",menu,true),spawn("diamond",menu,true)
+  local left,right = spawn("glow",menu,true),spawn("glow",menu,true)
+  local slide={}
+  local function center(i)
+    return (tiles[i].button:GetWndPos().x-ox)/draw.sx+skin.w/2
+  end
+  local function buttons(now,t,age)
+    if u.focus then
+      if u.index~=u.focus then u.index=u.focus u.target=center(u.focus) end
+      local x=anim.tween(slide,"x",u.target,now,245)
+      rail(x,729,134,10,0.84,nil,143,255,249)
+      local w=83+27*exp(-(now-u.changed)/120)+4*sin(t*2)
+      halo(u.target,729,w,w,0.4+0.34*wave(t*2))
+    else
+      rail() halo() u.index=nil
+    end
+    if age<0.72 then
+      local cx=center(u.origin)
+      left(cx-age*630,729,143,6,1-age/0.72)
+      right(cx+age*630,729,143,6,1-age/0.72)
+    else left() right() end
+  end
+
+  local function press(index)
+    local now = anim.now()
+    u.pressed, u.at = index, now
+    if now-u.hit>480 then u.hit, u.origin=now,index end
+    next_scene = 0
+  end
+  local function update()
+    local now = anim.now()
+    local focus
+    for i=1,#tiles do
+      if tiles[i].focused and tiles[i].enabled then focus=i break end
+    end
+    if u.focus ~= focus then
+      u.focus = focus
+      if focus then u.changed = now end
+    end
+    local t, age = (now-start)/1000, (now-u.hit)/1000
+    buttons(now,t,age)
+    if now >= next_scene then
+      next_scene = now + 30
+      scene(t,age)
+    end
+  end
+  return {update=update,press=press}
+end
