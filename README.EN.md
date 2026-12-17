@@ -1,4 +1,4 @@
-# Voice of the Monolith
+# Menu — Voice of the Monolith
 
 A reactor hall with levitating debris in the cold glow of the Monolith. A single row of commands.
 
